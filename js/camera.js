@@ -88,6 +88,8 @@ AR.camera = (function () {
       .catch(function (err) {
         if (err && err.message === 'MODEL_NOT_INTEGRATED') {
           showMessage('The AI model is not connected yet, so no result can be shown. This is added in the next development stage.', 'warn');
+        } else if (err && err.message === 'MODEL_ERROR') {
+          showMessage('The AI model could not be loaded. Reload the page while online and try again. Details are in the "AI model status" box below.', 'error');
         } else {
           showMessage('Classification failed. Please try again or use a different photo.', 'error');
         }

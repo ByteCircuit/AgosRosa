@@ -1,38 +1,172 @@
-// classifier.js – the place where the Teachable Machine model will be loaded (Stage 3).
+// classifier.js – loads the exported Teachable Machine model and runs real inference in the browser.
 //
-// STAGE 2 STATUS: the model is NOT integrated yet. This file deliberately returns NO
-// predictions. It never makes up a result. In Stage 3 we will replace classify() with
-// real TensorFlow.js code that uses the exported model files in the /model folder.
+// What this file does NOT do: it never invents predictions. If the model files are missing or fail
+// to load, classify() fails and the app says so. Nothing is uploaded: the photo is analyzed on the device.
+//
+// Expected files (exported from Teachable Machine > TensorFlow.js > Download):
+//   model/model.json, model/metadata.json, model/weights.bin
+// Libraries (saved locally so the app works offline):
+//   js/lib/tf.min.js (TensorFlow.js 1.3.1), js/lib/teachablemachine-image.min.js (0.8.5)
+//
+// The libraries are loaded only when model/model.json exists, so the app stays light until then.
 
 window.AR = window.AR || {};
 
-AR.classifier = {
-  // One of: 'not-integrated' | 'integrated-untested' | 'tested'
-  status: 'not-integrated',
+AR.classifier = (function () {
+  var MODEL_URL = 'model/model.json';
+  var METADATA_URL = 'model/metadata.json';
+  var LIB_URLS = ['js/lib/tf.min.js', 'js/lib/teachablemachine-image.min.js'];
 
-  statusText: function () {
-    switch (this.status) {
-      case 'integrated-untested': return 'Integrated, not yet tested';
-      case 'tested': return 'Integrated and tested';
-      default: return 'Not yet integrated';
-    }
-  },
+  // TEAM: change this to true ONLY after the model has been tested on the held-out
+  // test images (Phase 3) and the results are written in the report.
+  var TESTED =false;
 
-  statusNote: function () {
-    if (this.status === 'not-integrated') {
-      return 'The trained model has not been connected yet, so the app cannot classify photos.';
-    }
-    return '';
-  },
+  // 'not-integrated' | 'loading' | 'integrated-untested' | 'tested' | 'error'
+  var status = 'not-integrated';
+  var note = 'No model files were found in the model folder yet, so the app cannot classify photos.';
+  var model = null;
+  var nameToKey = null;       // e.g. { "Clear": "clear", "Clogged with Solid Waste": "solid_waste", ... }
+  var loadPromise = null;
+  var offlineNote = 'Not applicable until the model is connected.';
 
-  // Will return { probs: { clear, solid_waste, leaves_silt }, timeMs } in Stage 3.
-  classify: function (/* imageElement */) {
-    return Promise.reject(new Error('MODEL_NOT_INTEGRATED'));
+  // ---------- Showing the status on the page ----------
+  var STATUS_TEXT = {
+    'not-integrated': 'Not yet integrated',
+    'loading': 'Loading model…',
+    'integrated-untested': 'Integrated, not yet tested',
+    'tested': 'Integrated and tested',
+    'error': 'Model failed to load'
+  };
+
+  function render() {
+    AR.$$('[data-model-status]').forEach(function (el) { el.textContent = STATUS_TEXT[status]; });
+    AR.$$('[data-model-status-note]').forEach(function (el) { el.textContent = note; });
+    AR.$$('[data-offline-model-status]').forEach(function (el) { el.textContent = offlineNote; });
   }
-};
 
-// Show the model status wherever the page asks for it.
-document.addEventListener('DOMContentLoaded', function () {
-  AR.$$('[data-model-status]').forEach(function (el) { el.textContent = AR.classifier.statusText(); });
-  AR.$$('[data-model-status-note]').forEach(function (el) { el.textContent = AR.classifier.statusNote(); });
-});
+  function setStatus(newStatus, newNote) {
+    status = newStatus;
+    note = newNote || '';
+    render();
+  }
+
+  // ---------- Helpers ----------
+  function readJson(url) {
+    return fetch(url).then(function (res) {
+      if (!res.ok) return null;
+      return res.json();
+    }).catch(function () { return null; });
+  }
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // Match a Teachable Machine class name to one of our three classes by its words,
+  // so the order of the classes in the model does not matter.
+  function keyForLabel(label) {
+    var n = String(label).toLowerCase().replace(/[^a-z]/g, '');
+    if (n.indexOf('solid') !== -1 || n.indexOf('clog') !== -1) return 'solid_waste';
+    if (n.indexOf('leaves') !== -1 || n.indexOf('leaf') !== -1 || n.indexOf('silt') !== -1 || n.indexOf('obstruct') !== -1) return 'leaves_silt';
+    if (n.indexOf('clear') !== -1) return 'clear';
+    return null;
+  }
+
+  // Throws an error with a clear message if the model's classes are not our three classes.
+  function buildLabelMap(labels) {
+    var map = {};
+    var seen = {};
+    labels.forEach(function (label) {
+      var key = keyForLabel(label);
+      if (key && !seen[key]) { map[label] = key; seen[key] = true; }
+    });
+    var ok = labels.length === 3 && AR.CLASSES.every(function (c) { return seen[c.key]; });
+    if (!ok) {
+      throw new Error('The model classes (' + labels.join(', ') + ') do not match the three approved classes: ' +
+        AR.CLASSES.map(function (c) { return c.label; }).join(', ') + '. Rename them in Teachable Machine and export again.');
+    }
+    return map;
+  }
+
+  // Is the model saved on this device for offline use?
+  function checkOfflineSaved() {
+    if (!window.caches) { offlineNote = 'Not available in this browser.'; render(); return; }
+    caches.match(MODEL_URL).then(function (hit) {
+      offlineNote = hit ? 'AI model saved on this device for offline use.'
+                        : 'AI model not saved yet. Keep the app open online for a moment, then reload.';
+      render();
+    }).catch(function () { render(); });
+  }
+
+  // ---------- Loading ----------
+  // Safe to call many times: the model is loaded once.
+  function init() {
+    if (loadPromise) return loadPromise;
+
+    loadPromise = readJson(MODEL_URL).then(function (info) {
+      if (!info || !info.modelTopology) {
+        setStatus('not-integrated', 'No model files were found in the model folder yet, so the app cannot classify photos.');
+        return false;
+      }
+      setStatus('loading', 'Loading the AI model…');
+
+      var libs = window.tmImage ? Promise.resolve()
+        : loadScript(LIB_URLS[0]).then(function () { return loadScript(LIB_URLS[1]); });
+
+      return libs.then(function () {
+        return window.tmImage.load(MODEL_URL, METADATA_URL);
+      }).then(function (loaded) {
+        var labels = loaded.getClassLabels();
+        nameToKey = buildLabelMap(labels);
+        model = loaded;
+        setStatus(TESTED ? 'tested' : 'integrated-untested',
+          'Model loaded. Classes found: ' + labels.join(', ') + '.');
+        checkOfflineSaved();
+        return true;
+      });
+    }).catch(function (err) {
+      model = null;
+      loadPromise = null;   // allow another try later
+      setStatus('error', err.message || 'The model could not be loaded.');
+      return false;
+    });
+
+    return loadPromise;
+  }
+
+  // ---------- Classifying ----------
+  // imageElement: an <img> that has finished loading.
+  // Returns { probs: { clear, solid_waste, leaves_silt }, timeMs } using the model's real output.
+  function classify(imageElement) {
+    return init().then(function (ok) {
+      if (!ok) {
+        throw new Error(status === 'error' ? 'MODEL_ERROR' : 'MODEL_NOT_INTEGRATED');
+      }
+      var start = performance.now();
+      return model.predict(imageElement).then(function (predictions) {
+        var timeMs = performance.now() - start;
+        var probs = {};
+        predictions.forEach(function (p) { probs[nameToKey[p.className]] = p.probability; });
+        return { probs: probs, timeMs: timeMs };
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    render();
+    init();   // start loading early so the model is saved for offline use
+  });
+
+  return {
+    init: init,
+    classify: classify,
+    getStatus: function () { return status; },
+    keyForLabel: keyForLabel
+  };
+})();
