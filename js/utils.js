@@ -28,3 +28,53 @@ AR.state = {
   imageUrl: null,   // temporary preview address for that photo
   result: null      // latest classification result
 };
+
+// ---------- Motion and feedback helpers (added in the UI/UX update) ----------
+
+// True when the phone/computer is set to "reduce motion".
+AR.reducedMotion = function () {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+};
+
+// Restart a CSS animation class on an element (for example when a new photo replaces the old one).
+AR.replay = function (el, cls) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;          // forces the browser to notice the change
+  el.classList.add(cls);
+};
+
+// Lets the browser paint once before heavy work starts (so the loading state is really visible).
+// This is NOT a delay: it ends as soon as the next frame is drawn (80 ms at most).
+AR.nextFrame = function () {
+  return new Promise(function (resolve) {
+    var done = false;
+    function finish() { if (!done) { done = true; resolve(); } }
+    requestAnimationFrame(function () { requestAnimationFrame(finish); });
+    setTimeout(finish, 80);
+  });
+};
+
+// Small pop-up message at the bottom. type: 'ok' | 'warn' | 'error'.
+AR.toast = function (text, type, ms) {
+  var box = document.getElementById('toasts');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toasts';
+    box.className = 'toasts';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    document.body.appendChild(box);
+  }
+  while (box.children.length >= 3) box.removeChild(box.firstChild);
+
+  var t = document.createElement('div');
+  t.className = 'toast toast-' + (type || 'ok');
+  t.textContent = text;
+  box.appendChild(t);
+
+  setTimeout(function () {
+    t.classList.add('leaving');
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, AR.reducedMotion() ? 0 : 220);
+  }, ms || (type === 'error' ? 4500 : 2600));
+};

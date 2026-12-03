@@ -107,7 +107,8 @@ AR.report = (function () {
     AR.$('#report-output').textContent = text;
     AR.$('#report-output-wrap').hidden = false;
     AR.$('#copy-status').textContent = '';
-    AR.$('#report-output-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    AR.$('#report-output-wrap').scrollIntoView({ behavior: AR.reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    AR.toast('Report generated', 'ok');
   }
 
   // Copy text to the clipboard. Falls back to an older method if needed.
@@ -136,7 +137,7 @@ AR.report = (function () {
     AR.$('#btn-copy').addEventListener('click', function () {
       var status = AR.$('#copy-status');
       copyText(AR.$('#report-output').textContent)
-        .then(function () { status.textContent = 'Report copied. You can paste it into Messenger or SMS.'; })
+        .then(function () { status.textContent = 'Report copied. You can paste it into Messenger or SMS.'; AR.toast('Report copied', 'ok'); })
         .catch(function () { status.textContent = 'Copy failed. Press and hold the report text to select and copy it.'; });
     });
   }
@@ -260,6 +261,7 @@ AR.report = (function () {
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
       status.textContent = 'Image saved as ' + name + '. Check your Downloads folder.';
+      AR.toast('Image saved', 'ok');
     }, 'image/png');
   }
 

@@ -13,7 +13,7 @@
 // ASSET_VERSION below (v1 -> v2). That makes every phone download the new model together
 // and throw away the old one. Without this, phones could keep using the old saved model.
 
-var SHELL_VERSION = 'v1';
+var SHELL_VERSION = 'v2';
 var ASSET_VERSION = 'v1';
 var SHELL_CACHE = 'agosrosa-shell-' + SHELL_VERSION;
 var ASSET_CACHE = 'agosrosa-assets-' + ASSET_VERSION;
@@ -28,6 +28,7 @@ var SHELL_FILES = [
   'js/utils.js',
   'js/severity.js',
   'js/classifier.js',
+  'js/history.js',
   'js/camera.js',
   'js/result.js',
   'js/report.js',

@@ -4,11 +4,11 @@ ELECT IT-E1 Final Project, Group 10. A mobile-friendly web app that classifies t
 visible condition of roadside drains and canals from a photo, then prepares an
 incident report for the barangay.
 
-## Current status (Stage 4 – Incident reporting)
+## Current status (UI/UX update)
 
 | Part | Status |
 |---|---|
-| Screens (Home, Inspect, Result, Report, About/Privacy) | Built |
+| Screens (Home, Inspect, Result, History, Report, About/Privacy) | Built |
 | Camera / gallery input, preview, retake, remove, validation | Built |
 | Severity mapping and 70% uncertainty rule | Built |
 | Report form, report text, copy to clipboard | Built |
@@ -17,7 +17,18 @@ incident report for the barangay.
 | Optional GPS, save report as image, native share | Built (Stage 4) |
 | Offline app shell (service worker, manifest, icons, offline page) | Built (Stage 5). Model caching is prepared but untested until the model exists |
 
+| Scan-line loading, real processing states, animated result and confidence bar | Built (UI/UX update) |
+| In-app camera (preview, capture, retake), toasts, page/card animations | Built (UI/UX update) |
+| On-device classification history | Built (UI/UX update) |
+
 The app does not show any AI result until the real exported model is connected.
+
+### UI/UX update notes
+- **Loading states** are tied to real work: Preparing image, Loading model (only if the model is really still loading), Analyzing image. No fake delays.
+- **History** stores only the label, confidence and date/time in this browser (localStorage). No photos, GPS or report details. Users can delete entries or clear all.
+- **In-app camera** needs HTTPS or localhost; otherwise the phone's camera app is used.
+- **Reduced motion**: animations switch off if the device asks for it.
+- **Offline cache**: this update bumps `SHELL_VERSION` to `v2` in `service-worker.js`. Keep your own `ASSET_VERSION`, and do not overwrite your `model/` folder.
 
 ## How to run
 
@@ -60,7 +71,8 @@ index.html        the single page that holds all screens
 css/styles.css    all styling (colors are CSS variables at the top)
 js/utils.js       helpers and shared state
 js/severity.js    classes, severity levels, actions, 70% rule
-js/classifier.js  model loading (stub until Stage 3)
+js/classifier.js  model loading and real inference
+js/history.js     on-device classification history
 js/camera.js      camera/gallery input and preview
 js/result.js      result screen
 js/report.js      report form and text

@@ -19,7 +19,7 @@ AR.classifier = (function () {
 
   // TEAM: change this to true ONLY after the model has been tested on the held-out
   // test images (Phase 3) and the results are written in the report.
-  var TESTED =false;
+  var TESTED = false;
 
   // 'not-integrated' | 'loading' | 'integrated-untested' | 'tested' | 'error'
   var status = 'not-integrated';
@@ -48,6 +48,8 @@ AR.classifier = (function () {
     status = newStatus;
     note = newNote || '';
     render();
+    // Lets other files (the loading screen) know what the model is really doing.
+    document.dispatchEvent(new CustomEvent('ar:model-status', { detail: newStatus }));
   }
 
   // ---------- Helpers ----------
@@ -167,6 +169,7 @@ AR.classifier = (function () {
     init: init,
     classify: classify,
     getStatus: function () { return status; },
+    isReady: function () { return model !== null; },
     keyForLabel: keyForLabel
   };
 })();

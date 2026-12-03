@@ -24,6 +24,12 @@ AR.result = (function () {
     AR.go('result');
   }
 
+  // Bars start empty and grow to their value (CSS transform, so it stays smooth).
+  function growBar(fill, value) {
+    fill.style.transform = 'scaleX(0)';
+    AR.nextFrame().then(function () { fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, value)) + ')'; });
+  }
+
   function render() {
     var r = AR.state.result;
     var empty = AR.$('#result-empty');
@@ -61,7 +67,12 @@ AR.result = (function () {
       AR.$('#result-class').textContent = info.cls.label;
       AR.$('#result-conf').textContent = AR.percent(info.confidence);
       AR.$('#result-action').textContent = info.cls.action;
+      AR.replay(AR.$('#result-badge .badge'), 'pop');
+      var fill = AR.$('#result-conf-fill');
+      fill.className = 'bar-fill ' + info.cls.level;
+      growBar(fill, info.confidence);
     }
+    AR.replay(content, 'result-reveal');   // smooth fade/slide when the result appears
 
     // Probability bars for all three classes.
     var bars = AR.CLASSES.map(function (c) {
@@ -70,9 +81,10 @@ AR.result = (function () {
       return '<div class="bar-row">' +
         '<div class="bar-label"><span>' + c.label + '</span><strong>' + pct + '%</strong></div>' +
         '<div class="bar" role="img" aria-label="' + c.label + ' ' + pct + ' percent">' +
-        '<span class="bar-fill ' + c.level + '" style="width:' + pct + '%"></span></div></div>';
+        '<span class="bar-fill ' + c.level + '" data-p="' + p + '"></span></div></div>';
     }).join('');
     AR.$('#result-bars').innerHTML = bars;
+    AR.$$('#result-bars .bar-fill').forEach(function (f) { growBar(f, parseFloat(f.dataset.p)); });
 
     AR.$('#result-time').textContent = (typeof r.timeMs === 'number')
       ? (r.timeMs / 1000).toFixed(2) + ' s'

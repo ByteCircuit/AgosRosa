@@ -67,7 +67,7 @@
 
       <div class="card notice">
         <h3>Privacy notice</h3>
-        <p>Photos are analyzed on your device. They are not uploaded to a server and are not saved. Location is optional and is never stored.</p>
+        <p>Photos are analyzed on your device. They are not uploaded to a server and are not saved. Location is optional and is never stored. A short history (result, confidence, date and time, never the photo) stays on this device only, and you can delete it any time in the History tab.</p>
       </div>
     </section>
 
@@ -89,18 +89,33 @@
 
         <div id="capture-message" class="message" role="status" aria-live="polite" hidden></div>
 
+        <!-- Live camera (opened by "Take photo" when the browser allows it) -->
+        <div id="camera-panel" class="camera-panel" hidden>
+          <video id="camera-video" playsinline muted autoplay></video>
+          <div class="btn-row">
+            <button type="button" id="btn-camera-capture" class="btn btn-primary">Capture</button>
+            <button type="button" id="btn-camera-cancel" class="btn btn-outline">Cancel</button>
+          </div>
+        </div>
+
         <div id="preview-wrap" class="preview-wrap" hidden>
-          <img id="preview-img" alt="Preview of the selected drain photo">
+          <div id="scan-frame" class="scan-frame">
+            <img id="preview-img" alt="Preview of the selected drain photo">
+            <!-- Scanning effect: visible only while a photo is really being processed -->
+            <div class="scan-overlay">
+              <div class="scan-line" aria-hidden="true"></div>
+              <div id="loading" class="scan-caption" role="status" aria-live="polite" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="loading-text">Analyzing image…</span>
+              </div>
+            </div>
+          </div>
           <p id="preview-name" class="small muted"></p>
           <div class="btn-row">
             <button type="button" id="btn-retake" class="btn btn-secondary">Retake</button>
             <button type="button" id="btn-remove" class="btn btn-outline">Remove</button>
           </div>
           <button type="button" id="btn-classify" class="btn btn-primary btn-block">Classify photo</button>
-        </div>
-
-        <div id="loading" class="loading" role="status" hidden>
-          <span class="spinner" aria-hidden="true"></span> Analyzing photo…
         </div>
       </div>
 
@@ -149,6 +164,7 @@
               <div id="result-badge" class="badge"></div>
               <p class="result-class" id="result-class"></p>
               <p class="result-conf">AI confidence: <strong id="result-conf"></strong></p>
+              <div class="bar conf-bar" aria-hidden="true"><span id="result-conf-fill" class="bar-fill"></span></div>
             </div>
 
             <!-- Uncertain result -->
@@ -175,9 +191,29 @@
 
         <div class="btn-row">
           <button type="button" id="btn-result-retake" class="btn btn-secondary">Retake photo</button>
+          <button type="button" id="btn-result-another" class="btn btn-secondary">Classify another image</button>
           <button type="button" id="btn-result-report" class="btn btn-primary">Generate report</button>
         </div>
       </div>
+    </section>
+
+    <!-- ============ HISTORY ============ -->
+    <section id="screen-history" class="screen" aria-labelledby="history-title" hidden>
+      <h2 id="history-title" class="screen-title">History</h2>
+
+      <div id="history-empty" class="card">
+        <p>No results yet. Classified photos will be listed here, with the result, confidence, date and time.</p>
+        <button type="button" class="btn btn-primary" data-go="capture">Start inspection</button>
+      </div>
+
+      <div id="history-note" class="message warn" hidden>
+        This browser is not allowing the history to be saved, so it will be lost when you close the page.
+      </div>
+
+      <ul id="history-list" class="history-list" hidden></ul>
+
+      <p class="small muted">The history is stored on this device only. It never includes the photo, your location or the report details.</p>
+      <button type="button" id="btn-history-clear" class="btn btn-outline" hidden>Clear all history</button>
     </section>
 
     <!-- ============ REPORT ============ -->
@@ -280,6 +316,7 @@
           <li>Photos are analyzed on your device and are not uploaded.</li>
           <li>Photos are not saved by the app.</li>
           <li>Location is optional and is never stored.</li>
+          <li>A short history (result, confidence, date and time) is kept on this device only, never the photo. Delete it any time in the History tab.</li>
           <li>No personal information is collected.</li>
           <li>Please avoid photographing people, faces, license plates and house numbers.</li>
         </ul>
@@ -303,6 +340,7 @@
     <div class="bottom-nav__inner">
       <button type="button" class="nav-btn" data-go="home"><span class="nav-icon" aria-hidden="true">⌂</span><span>Home</span></button>
       <button type="button" class="nav-btn" data-go="capture"><span class="nav-icon" aria-hidden="true">◎</span><span>Inspect</span></button>
+      <button type="button" class="nav-btn" data-go="history"><span class="nav-icon" aria-hidden="true">↺</span><span>History</span></button>
       <button type="button" class="nav-btn" data-go="report"><span class="nav-icon" aria-hidden="true">☰</span><span>Report</span></button>
       <button type="button" class="nav-btn" data-go="about"><span class="nav-icon" aria-hidden="true">i</span><span>About</span></button>
     </div>
@@ -311,6 +349,7 @@
   <script src="js/utils.js"></script>
   <script src="js/severity.js"></script>
   <script src="js/classifier.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/camera.js"></script>
   <script src="js/result.js"></script>
   <script src="js/report.js"></script>
