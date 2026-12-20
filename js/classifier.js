@@ -17,9 +17,9 @@ AR.classifier = (function () {
   var METADATA_URL = 'model/metadata.json';
   var LIB_URLS = ['js/lib/tf.min.js', 'js/lib/teachablemachine-image.min.js'];
 
-  // TEAM: change this to true ONLY after the model has been tested on the held-out
-  // test images (Phase 3) and the results are written in the report.
-  var TESTED = false;
+  // Set to true after the model was tested on the held-out test images (Phase 3 report).
+  // This only changes the wording of the status; it does not change any prediction.
+  var TESTED = true;
 
   // 'not-integrated' | 'loading' | 'integrated-untested' | 'tested' | 'error'
   var status = 'not-integrated';
@@ -33,13 +33,13 @@ AR.classifier = (function () {
   var STATUS_TEXT = {
     'not-integrated': 'Not yet integrated',
     'loading': 'Loading model…',
-    'integrated-untested': 'Integrated, not yet tested',
-    'tested': 'Integrated and tested',
+    'integrated-untested': 'Model ready (not yet tested)',
+    'tested': 'Model ready and tested',
     'error': 'Model failed to load'
   };
 
   function render() {
-    AR.$$('[data-model-status]').forEach(function (el) { el.textContent = STATUS_TEXT[status]; });
+    AR.$$('[data-model-status]').forEach(function (el) { el.textContent = STATUS_TEXT[status]; el.dataset.state = status; });
     AR.$$('[data-model-status-note]').forEach(function (el) { el.textContent = note; });
     AR.$$('[data-offline-model-status]').forEach(function (el) { el.textContent = offlineNote; });
   }
@@ -127,8 +127,15 @@ AR.classifier = (function () {
         var labels = loaded.getClassLabels();
         nameToKey = buildLabelMap(labels);
         model = loaded;
+        // The exported model names can be shortened ("Clogged with..."), so show the full
+        // approved class names that the app matched them to.
+        var names = labels.map(function (l) {
+          var key = nameToKey[l];
+          var cls = AR.CLASSES.filter(function (x) { return x.key === key; })[0];
+          return cls ? cls.label : l;
+        });
         setStatus(TESTED ? 'tested' : 'integrated-untested',
-          'Model loaded. Classes found: ' + labels.join(', ') + '.');
+          'Loaded and running on this device. Classes: ' + names.join(', ') + '. Photos never leave this device.');
         checkOfflineSaved();
         return true;
       });

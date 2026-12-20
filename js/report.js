@@ -265,11 +265,33 @@ AR.report = (function () {
     }, 'image/png');
   }
 
-  // ---------- Share (only shown when the browser supports it) ----------
+  // ---------- Share ----------
+  // Phones: use the built-in share sheet (navigator.share).
+  // Laptops/desktops: that sheet does not exist, so we copy the report text
+  // and open the user's email app with the report already filled in.
+  var SHARE_TITLE = 'AgosRosa drainage incident report';
+
+  function shareByEmail(status) {
+    var body = lastReport.text;
+    // mailto links have a length limit, so very long reports are trimmed in the
+    // email body. The full text is always copied to the clipboard first.
+    var MAX = 1800;
+    var trimmed = body.length > MAX;
+    var mailBody = trimmed ? body.slice(0, MAX) + '\n\n[Report shortened. Paste the full copied report here.]' : body;
+    copyText(body).then(function () {
+      status.textContent = 'Report copied. Your email app is opening. Paste the report if it is cut short.';
+    }).catch(function () {
+      status.textContent = 'Opening your email app. If the report is cut short, use "Copy report text".';
+    });
+    window.location.href = 'mailto:?subject=' + encodeURIComponent(SHARE_TITLE) +
+                           '&body=' + encodeURIComponent(mailBody);
+  }
+
   function share() {
     var status = AR.$('#copy-status');
     if (!lastReport) { status.textContent = 'Generate the report first.'; return; }
-    navigator.share({ title: 'AgosRosa drainage incident report', text: lastReport.text })
+    if (!navigator.share) { shareByEmail(status); return; }
+    navigator.share({ title: SHARE_TITLE, text: lastReport.text })
       .then(function () { status.textContent = 'Report shared.'; })
       .catch(function (err) {
         status.textContent = (err && err.name === 'AbortError')
@@ -283,11 +305,7 @@ AR.report = (function () {
     if (!box) return;
     box.addEventListener('change', onGpsToggle);
     AR.$('#btn-save-image').addEventListener('click', saveImage);
-    var shareBtn = AR.$('#btn-share');
-    if (navigator.share) {
-      shareBtn.hidden = false;
-      shareBtn.addEventListener('click', share);
-    }
+    AR.$('#btn-share').addEventListener('click', share);
   });
 
   return { buildText: buildText, refresh: refresh };
