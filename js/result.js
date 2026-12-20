@@ -38,7 +38,7 @@ AR.result = (function () {
     empty.hidden = true;
     content.hidden = false;
 
-    var info = AR.interpret(r.probs);
+    var info = AR.interpret(r.probs, r.unusable);
 
     AR.$('#result-preview-note').hidden = r.source !== 'preview';
 
@@ -55,9 +55,10 @@ AR.result = (function () {
       uncertain.hidden = false;
       actionBox.hidden = true;
       reportBtn.hidden = true;   // no definitive result, so no report
-      AR.$('#result-uncertain-detail').textContent =
-        'The highest score was ' + AR.percent(info.confidence) +
-        ', which is below the ' + Math.round(AR.THRESHOLD * 100) + '% needed for a reliable result.';
+      AR.$('#result-uncertain-detail').textContent = info.reason
+        ? info.reason + ' The AI score (' + AR.percent(info.confidence) + ') is not reliable for this photo.'
+        : 'The highest score was ' + AR.percent(info.confidence) +
+          ', which is below the ' + Math.round(AR.THRESHOLD * 100) + '% needed for a reliable result.';
     } else {
       confident.hidden = false;
       uncertain.hidden = true;

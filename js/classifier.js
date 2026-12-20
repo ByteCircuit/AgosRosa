@@ -142,9 +142,67 @@ AR.classifier = (function () {
     return loadPromise;
   }
 
+  // ---------- Photo quality check (added after Phase 3 testing) ----------
+  // Phase 3 found that an all-black, all-white or heavily blurred image was shown as a confident
+  // "Clear" result (78-91%), because the model must always pick one of its three classes.
+  // This check looks only at the photo itself (brightness, detail and sharpness). It does not use
+  // the model's output and it does not change it. If the photo is unusable, the result screen shows
+  // the "Uncertain - Please retake photo" message with the reason.
+  // Limits were set from the 30 Phase 3 test photos: the dullest had brightness 53, the lowest detail
+  // spread was 23.6 and the softest had edge strength 440, so none of them is rejected.
+  // BLUR is about one quarter of the softest real photo.
+  var QUALITY = {
+    SIZE: 256,        // photo is shrunk so its longest side is 256 px before measuring
+    DARK: 20,         // average brightness (0-255) below this = too dark
+    BRIGHT: 240,      // average brightness above this = too bright
+    FLAT: 8,          // brightness spread (standard deviation) below this = blank / no detail
+    BLUR: 100         // variance of the Laplacian (edge strength) below this = too blurry
+  };
+
+  function photoCheck(img) {
+    try {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (!w || !h) return { problem: null };
+      var scale = Math.min(1, QUALITY.SIZE / Math.max(w, h));
+      var cw = Math.max(8, Math.round(w * scale)), ch = Math.max(8, Math.round(h * scale));
+      var canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, cw, ch);
+      var px = ctx.getImageData(0, 0, cw, ch).data;
+      var n = cw * ch, g = new Float32Array(n), sum = 0, i;
+      for (i = 0; i < n; i++) {
+        g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+        sum += g[i];
+      }
+      var mean = sum / n, sq = 0;
+      for (i = 0; i < n; i++) sq += (g[i] - mean) * (g[i] - mean);
+      var std = Math.sqrt(sq / n);
+      // Laplacian (edge) strength: a sharp photo has strong edges, a blurry one does not.
+      var lsum = 0, lsq = 0, cnt = 0, x, y, v;
+      for (y = 1; y < ch - 1; y++) {
+        for (x = 1; x < cw - 1; x++) {
+          i = y * cw + x;
+          v = g[i - 1] + g[i + 1] + g[i - cw] + g[i + cw] - 4 * g[i];
+          lsum += v; lsq += v * v; cnt++;
+        }
+      }
+      var lap = cnt ? (lsq / cnt) - (lsum / cnt) * (lsum / cnt) : 0;
+      var problem = null;
+      if (mean < QUALITY.DARK) problem = 'The photo is too dark to judge.';
+      else if (mean > QUALITY.BRIGHT) problem = 'The photo is too bright or washed out to judge.';
+      else if (std < QUALITY.FLAT) problem = 'The photo is blank or has almost no detail.';
+      else if (lap < QUALITY.BLUR) problem = 'The photo is too blurry to judge.';
+      return { problem: problem, mean: mean, std: std, lap: lap };
+    } catch (err) {
+      return { problem: null };   // if the check itself fails, never block a classification
+    }
+  }
+
   // ---------- Classifying ----------
   // imageElement: an <img> that has finished loading.
-  // Returns { probs: { clear, solid_waste, leaves_silt }, timeMs } using the model's real output.
+  // Returns { probs: { clear, solid_waste, leaves_silt }, timeMs, unusable } using the model's real output.
+  // unusable is null for a normal photo, or a short reason text from the photo quality check.
   function classify(imageElement) {
     return init().then(function (ok) {
       if (!ok) {
@@ -155,7 +213,7 @@ AR.classifier = (function () {
         var timeMs = performance.now() - start;
         var probs = {};
         predictions.forEach(function (p) { probs[nameToKey[p.className]] = p.probability; });
-        return { probs: probs, timeMs: timeMs };
+        return { probs: probs, timeMs: timeMs, unusable: photoCheck(imageElement).problem };
       });
     });
   }
@@ -168,6 +226,7 @@ AR.classifier = (function () {
   return {
     init: init,
     classify: classify,
+    photoCheck: photoCheck,
     getStatus: function () { return status; },
     isReady: function () { return model !== null; },
     keyForLabel: keyForLabel

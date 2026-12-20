@@ -13,7 +13,7 @@ AR.report = (function () {
   // Builds the standard report text. A plain function, so it is easy to test.
   // values: { date: Date, barangay, landmark, notes, result }
   function buildText(values) {
-    var info = AR.interpret(values.result.probs);
+    var info = AR.interpret(values.result.probs, values.result.unusable);
     var lines = [];
     if (values.result.source === 'preview') {
       lines.push('[UI PREVIEW – SAMPLE DATA, NOT AN AI RESULT]');
@@ -44,7 +44,7 @@ AR.report = (function () {
   function reportableResult() {
     var r = AR.state.result;
     if (!r) return null;
-    return AR.interpret(r.probs).uncertain ? null : r;
+    return AR.interpret(r.probs, r.unusable).uncertain ? null : r;
   }
 
   function refresh() {
@@ -53,7 +53,7 @@ AR.report = (function () {
     AR.$('#report-body').hidden = !r;
     if (!r) return;
 
-    var info = AR.interpret(r.probs);
+    var info = AR.interpret(r.probs, r.unusable);
     AR.$('#report-preview-note').hidden = r.source !== 'preview';
     AR.$('#report-summary').innerHTML =
       AR.badgeHtml(info.cls) +
@@ -103,7 +103,7 @@ AR.report = (function () {
 
     var date = new Date();
     var text = buildText({ date: date, barangay: barangay, landmark: landmark, notes: notes, gps: gps, result: r });
-    lastReport = { text: text, date: date, level: AR.interpret(r.probs).cls.level };
+    lastReport = { text: text, date: date, level: AR.interpret(r.probs, r.unusable).cls.level };
     AR.$('#report-output').textContent = text;
     AR.$('#report-output-wrap').hidden = false;
     AR.$('#copy-status').textContent = '';

@@ -45,7 +45,10 @@ AR.classByKey = function (key) {
 
 // probs looks like { clear: 0.05, solid_waste: 0.90, leaves_silt: 0.05 }.
 // Returns the top class, its confidence, and whether it is below the 70% threshold.
-AR.interpret = function (probs) {
+// unusable (optional) is a short reason text when the photo failed the quality check in
+// classifier.js (too dark, too bright, blank or too blurry). Such a photo is always treated as
+// uncertain, even if the model's top score is 70% or higher. The model's probabilities are not changed.
+AR.interpret = function (probs, unusable) {
   var topClass = null;
   var topValue = -1;
   AR.CLASSES.forEach(function (c) {
@@ -58,7 +61,8 @@ AR.interpret = function (probs) {
   return {
     cls: topClass,
     confidence: topValue,
-    uncertain: topClass === null || topValue < AR.THRESHOLD
+    uncertain: topClass === null || topValue < AR.THRESHOLD || !!unusable,
+    reason: unusable || null
   };
 };
 

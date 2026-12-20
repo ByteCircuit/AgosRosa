@@ -41,7 +41,7 @@ AR.history = (function () {
   // result = { probs, source }. Only real model results are recorded.
   function add(result) {
     if (!result || result.source !== 'model') return;
-    var info = AR.interpret(result.probs);
+    var info = AR.interpret(result.probs, result.unusable);
     var list = load();
     list.unshift({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),

@@ -115,6 +115,7 @@ AR.camera = (function () {
         AR.state.result = {
           probs: out.probs,
           timeMs: out.timeMs,
+          unusable: out.unusable,
           imageUrl: AR.state.imageUrl,
           source: 'model'
         };
